@@ -2,6 +2,7 @@ import User from "../models/User.js";
 import Job from "../models/job.js";
 import JobApplication from "../models/JobApplication.js";
 import { v2 as cloudinary } from "cloudinary";
+import { clerkClient } from "@clerk/clerk-sdk-node";
 import fs from "fs";
 
 
@@ -13,8 +14,21 @@ export const getUserData = async (req, res) => {
   const { userId } = req.auth();   // ✅ FIXED
 
   try {
-    const user = await User.findById(userId);
-    if (!user) return res.json({ success: false, message: "User not found" });
+    let user = await User.findById(userId);
+    if (!user) {
+      // Fetch user data from Clerk and create in DB
+      const clerkUser = await clerkClient.users.getUser(userId);
+      user = await User.findByIdAndUpdate(
+        userId,
+        {
+          _id: userId,
+          email: clerkUser.emailAddresses?.[0]?.emailAddress,
+          name: `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim(),
+          image: clerkUser.imageUrl,
+        },
+        { upsert: true, new: true }
+      );
+    }
 
     res.json({ success: true, data: user });
   } catch (error) {
@@ -69,11 +83,7 @@ export const getUserJobApplications = async (req, res) => {
       .populate("companyId", "name email image")
       .populate("jobId", "title description location category level salary");
 
-    if (applications.length === 0) {
-      return res.json({ success: false, message: "No applications found" });
-    }
-
-    return res.json({ success: true, applications });
+    res.json({ success: true, applications });
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
@@ -87,10 +97,26 @@ export const updateUserResume = async (req, res) => {
     const { userId } = req.auth();
     const resumeFile = req.file;
 
-    const userData = await User.findById(userId);
+    let userData = await User.findById(userId);
 
     if (!userData) {
-      return res.json({ success: false, message: "User not found" });
+      try {
+        // Fetch user data from Clerk and create in DB
+        const clerkUser = await clerkClient.users.getUser(userId);
+        userData = await User.findByIdAndUpdate(
+          userId,
+          {
+            _id: userId,
+            email: clerkUser.emailAddresses?.[0]?.emailAddress || '',
+            name: `${clerkUser.firstName || ""} ${clerkUser.lastName || ""}`.trim() || 'User',
+            image: clerkUser.imageUrl || '',
+          },
+          { upsert: true, new: true }
+        );
+      } catch (clerkError) {
+        console.error("Clerk error:", clerkError.message);
+        return res.status(500).json({ success: false, message: "Failed to verify user" });
+      }
     }
 
     if (resumeFile) {
@@ -107,7 +133,9 @@ export const updateUserResume = async (req, res) => {
         userData.resume = resumeUpload.secure_url;
 
         // OPTIONAL: delete local file
-        fs.unlinkSync(resumeFile.path);
+        if (fs.existsSync(resumeFile.path)) {
+          fs.unlinkSync(resumeFile.path);
+        }
 
       } catch (err) {
         console.error("❌ CLOUDINARY ERROR:", err);

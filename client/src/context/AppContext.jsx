@@ -74,9 +74,11 @@ const fetchUserApplications=async()=>{
       setUserApplications(data.applications)
     } else{
       toast.error(data.message)
+      setUserApplications([])
     }
   } catch (error) {
     toast.error(error.message)
+    setUserApplications([])
   }
 }
 useEffect(()=>{

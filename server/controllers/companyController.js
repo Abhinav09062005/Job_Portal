@@ -52,6 +52,9 @@ export const loginCompany = async (req, res) => {
   const { email, password } = req.body;
   try {
     const company = await Company.findOne({ email });
+    if (!company) {
+      return res.json({ success: false, message: "Company not found" });
+    }
     if (await bcrypt.compare(password, company.password)) {
       res.json({
         success: true,
@@ -86,6 +89,9 @@ export const getCompanyData = async (req, res) => {
 export const postJob = async (req, res) => {
   const { title, description, location, salary, level, category } = req.body;
   const companyId = req.company._id;
+  if (!req.company) {
+    return res.json({ success: false, message: "Company not found" });
+  }
   try {
     const newJob = new Job({
       title,
@@ -106,6 +112,9 @@ export const postJob = async (req, res) => {
 
 // get company job applicants
 export const getCompanyJobApplicants = async (req, res) => {
+  if (!req.company) {
+    return res.json({ success: false, message: "Company not found" });
+  }
   try {
     const companyId = req.company._id;
 
@@ -156,6 +165,9 @@ export const changeJobApplicationsStatus = async (req, res) => {
 //chnage job visiblity
 export const changeVisiblity = async (req, res) => {
   try {
+    if (!req.company) {
+      return res.json({ success: false, message: "Company not found" });
+    }
     const { id } = req.body;
     const companyId = req.company._id;
     const job = await Job.findById(id);
@@ -167,4 +179,4 @@ export const changeVisiblity = async (req, res) => {
   } catch (error) {
     res.json({ success: false, message: error.message });
   }
-};
+};;

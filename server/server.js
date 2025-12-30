@@ -8,8 +8,15 @@ import connectCloudinary from "./config/cloudinary.js";
 import jobRoutes from "./routes/jobRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import { clerkMiddleware } from "@clerk/express";
+import fs from "fs";
 
 const app = express();
+
+// Ensure uploads folder exists
+if (!fs.existsSync('uploads')) {
+  fs.mkdirSync('uploads', { recursive: true });
+}
+
 
 // 🔥 1. Webhooks FIRST → BEFORE json + Clerk middleware
 app.post(
@@ -30,7 +37,7 @@ app.use("/api/users", userRoutes);
 
 app.get("/", (req, res) => res.send("API working ✅"));
 
-connectDB();
+await connectDB();
 await connectCloudinary();
 
 const PORT = process.env.PORT || 5000;
